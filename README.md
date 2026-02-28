@@ -51,6 +51,72 @@ Suggested reading to get up and running:
 * [Build system requirements](https://github.com/obsproject/obs-plugintemplate/wiki/Build-System-Requirements)
 * [Build system options](https://github.com/obsproject/obs-plugintemplate/wiki/CMake-Build-System-Options)
 
+## Build on Windows (PowerShell)
+
+Run from the repository root:
+
+```powershell
+$env:PATH='C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:PATH
+cmake --preset windows-x64
+cmake --build build_x64 --config RelWithDebInfo --target obs-bracket-plugin --parallel
+```
+
+One-line variant:
+
+```powershell
+$env:PATH='C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;'+$env:PATH; cmake --preset windows-x64; cmake --build build_x64 --config RelWithDebInfo --target obs-bracket-plugin --parallel
+```
+
+### What Each Step Does
+
+1. Set `PATH` to use the Visual Studio bundled CMake first.
+2. `cmake --preset windows-x64` configures the project for Windows x64 using:
+    - Visual Studio 18 generator
+    - Installed Windows SDK (10.0.22000+ required)
+    - Local `.deps` dependency cache
+3. During configure, the build system:
+    - Validates compiler/SDK requirements
+    - Sets up prebuilt OBS dependencies from `buildspec.json`
+    - Configures/builds required OBS components under `.deps/obs-studio-*`
+    - Generates Visual Studio project files in `build_x64`
+4. `cmake --build ... --target obs-bracket-plugin` compiles and links the plugin target in `RelWithDebInfo`.
+5. The build copies the plugin binary/resources into the run directory configured by the template.
+
+### Build Output
+
+* `build_x64\RelWithDebInfo\obs-bracket-plugin.dll`
+* `build_x64\RelWithDebInfo\plugin-support.lib`
+
+### Optional Cleanup/Reconfigure
+
+If you need a clean reconfigure:
+
+```powershell
+Remove-Item -Recurse -Force build_x64 -ErrorAction SilentlyContinue
+cmake --preset windows-x64
+```
+
+### `.deps` Changes Required In This Environment
+
+The local build required additional dependency population inside nested OBS dependency folders:
+
+1. Nested cache priming for OBS source build:
+   - Copied `.deps/obs-deps-2025-07-11-x64` into `.deps/obs-studio-31.1.1/.deps/obs-deps-2025-07-11-x64`
+   - Copied `.deps/obs-deps-qt6-2025-07-11-x64` into `.deps/obs-studio-31.1.1/.deps/obs-deps-qt6-2025-07-11-x64`
+   - Copied hash marker files:
+     - `.deps/.dependency_prebuilt_x64.sha256` -> `.deps/obs-studio-31.1.1/.deps/.dependency_prebuilt_x64.sha256`
+     - `.deps/.dependency_qt6_x64.sha256` -> `.deps/obs-studio-31.1.1/.deps/.dependency_qt6_x64.sha256`
+
+2. Nested x86 dependency fixes (needed by OBS Windows child configure):
+   - Added Detours files to `.deps/obs-studio-31.1.1/.deps/obs-deps-2025-07-11-x86`:
+     - `include/detours.h`
+     - `lib/detours.lib`
+   - Added Vulkan files to `.deps/obs-studio-31.1.1/.deps/obs-deps-2025-07-11-x86`:
+     - `include/vulkan/*`
+     - `lib/vulkan-1.lib`
+
+These adjustments were required because nested OBS configure/build attempted to resolve x86-side dependencies from `.deps/obs-studio-31.1.1/.deps`, and the expected files were incomplete in this environment.
+
 ## GitHub Actions & CI
 
 Default GitHub Actions workflows are available for the following repository actions:

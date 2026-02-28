@@ -31,10 +31,11 @@ The plugin template is meant to be used as a starting point for OBS Studio plugi
 |-----------|--------|
 | Windows   | Windows 11 SDK (10.0.22000+) + Visual Studio 18 |
 | macOS     | XCode 16.0 |
-| Windows, macOS  | CMake 3.30.5 |
+| Windows (Visual Studio 18) | CMake 4.1.2-msvc8 (Visual Studio bundled) |
+| macOS | CMake 3.30.5 |
 | Ubuntu 24.04 | CMake 3.28.3 |
 | Ubuntu 24.04 | `ninja-build` |
-| Ubuntu 24.04 | `pkg-config`
+| Ubuntu 24.04 | `pkg-config` |
 | Ubuntu 24.04 | `build-essential` |
 
 ## Quick Start (Template)
@@ -70,6 +71,7 @@ $env:PATH='C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Com
 ### What Each Step Does
 
 1. Set `PATH` to use the Visual Studio bundled CMake first.
+   - Version used in this environment: `cmake version 4.1.2-msvc8`
 2. `cmake --preset windows-x64` configures the project for Windows x64 using:
     - Visual Studio 18 generator
     - Installed Windows SDK (10.0.22000+ required)

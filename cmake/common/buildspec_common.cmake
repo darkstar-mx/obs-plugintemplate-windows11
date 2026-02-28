@@ -60,8 +60,20 @@ function(_setup_obs_studio)
       "-DCMAKE_ENABLE_SCRIPTING=OFF"
     )
 
-    find_path(_detours_include_dir NAMES detours.h PATHS ${CMAKE_PREFIX_PATH} PATH_SUFFIXES include NO_DEFAULT_PATH)
-    find_library(_detours_library NAMES detours PATHS ${CMAKE_PREFIX_PATH} PATH_SUFFIXES lib NO_DEFAULT_PATH)
+    find_path(
+      _detours_include_dir
+      NAMES detours.h
+      PATHS ${CMAKE_PREFIX_PATH}
+      PATH_SUFFIXES include
+      NO_DEFAULT_PATH
+    )
+    find_library(
+      _detours_library
+      NAMES detours
+      PATHS ${CMAKE_PREFIX_PATH}
+      PATH_SUFFIXES lib
+      NO_DEFAULT_PATH
+    )
     if(_detours_include_dir AND _detours_library)
       list(
         APPEND
@@ -72,17 +84,25 @@ function(_setup_obs_studio)
     endif()
   elseif(OS_MACOS)
     set(_cmake_generator "Xcode")
-    set(_cmake_arch "-DCMAKE_OSX_ARCHITECTURES:STRING='arm64;x86_64'")
+    string(REPLACE ";" "\\;" _cmake_osx_architectures "${CMAKE_OSX_ARCHITECTURES}")
+    set(_cmake_arch "-DCMAKE_OSX_ARCHITECTURES:STRING=${_cmake_osx_architectures}")
     set(_cmake_extra "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
   endif()
 
   message(STATUS "Configure ${label} (${arch})")
   execute_process(
     COMMAND
-      "${CMAKE_COMMAND}" -S "${dependencies_dir}/${_obs_destination}" -B
-      "${dependencies_dir}/${_obs_destination}/build_${arch}" -G ${_cmake_generator} ${_cmake_arch}
-      -DOBS_CMAKE_VERSION:STRING=3.0.0 -DENABLE_PLUGINS:BOOL=OFF -DENABLE_FRONTEND:BOOL=OFF
-      "-DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}" -DOBS_VERSION_OVERRIDE:STRING=${_obs_version} ${_is_fresh}
+      "${CMAKE_COMMAND}"
+      -S "${dependencies_dir}/${_obs_destination}"
+      -B "${dependencies_dir}/${_obs_destination}/build_${arch}"
+      -G ${_cmake_generator}
+      ${_cmake_arch}
+      -DOBS_CMAKE_VERSION:STRING=3.0.0
+      -DENABLE_PLUGINS:BOOL=OFF
+      -DENABLE_FRONTEND:BOOL=OFF
+      "-DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}"
+      -DOBS_VERSION_OVERRIDE:STRING=${_obs_version}
+      ${_is_fresh}
       ${_cmake_extra}
     RESULT_VARIABLE _process_result
     COMMAND_ERROR_IS_FATAL ANY

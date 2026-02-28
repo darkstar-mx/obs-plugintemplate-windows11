@@ -11,12 +11,24 @@ if(CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION_MAXIMUM)
   message(DEBUG "Maximum Windows API version: ${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION_MAXIMUM}")
 endif()
 
-if(CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION VERSION_LESS 10.0.20348)
+if(CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION VERSION_LESS 10.0.22000)
   message(
     FATAL_ERROR
-    "OBS requires Windows 10 SDK version 10.0.20348.0 or more recent.\n"
+    "OBS requires Windows 11 SDK version 10.0.22000.0 or more recent.\n"
     "Please download and install the most recent Windows platform SDK."
   )
+endif()
+
+if(MSVC AND MSVC_VERSION VERSION_LESS 1950 AND NOT OBS_ALLOW_LEGACY_MSVC)
+  message(
+    FATAL_ERROR
+    "OBS requires Visual Studio 18 (MSVC 19.50) or more recent.\n"
+    "Please install a newer Visual Studio toolchain."
+  )
+endif()
+
+if(MSVC AND MSVC_VERSION VERSION_LESS 1950 AND OBS_ALLOW_LEGACY_MSVC)
+  message(WARNING "Using legacy MSVC toolchain due to OBS_ALLOW_LEGACY_MSVC=ON.")
 endif()
 
 set(_obs_msvc_c_options /MP /Zc:__cplusplus /Zc:preprocessor)

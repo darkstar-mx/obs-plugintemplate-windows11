@@ -4,7 +4,7 @@ param(
     [string] $Target = 'x64',
     [ValidateSet('Debug', 'RelWithDebInfo', 'Release', 'MinSizeRel')]
     [string] $Configuration = 'RelWithDebInfo',
-    [ValidateSet('auto', 'vs2022', 'ninja')]
+    [ValidateSet('auto', 'vs18', 'ninja')]
     [string] $Generator = 'auto'
 )
 
@@ -55,24 +55,47 @@ function Build {
     if ( $Generator -eq 'ninja' ) {
         $ConfigurePreset = "windows-ci-${Target}-ninja"
         $BuildPreset = "windows-${Target}-ninja"
-    } elseif ( $Generator -eq 'auto' ) {
-        $VsWhere = "${Env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe"
-        $HasVS2022 = $false
-        if ( Test-Path $VsWhere ) {
-            $VsInstalls = & $VsWhere -products * -format json | ConvertFrom-Json
-            foreach ( $Install in $VsInstalls ) {
-                if ( $Install.installationVersion -like '17.*' ) {
-                    $HasVS2022 = $true
-                    break
-                }
+    }
+
+    $HasVS18 = $false
+
+    $VsWhereCandidates = @(
+        "${Env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe",
+        "${Env:ProgramFiles}\\Microsoft Visual Studio\\Installer\\vswhere.exe"
+    )
+
+    $VsWhere = $VsWhereCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ( $VsWhere ) {
+        $VsInstalls = & $VsWhere -products * -format json | ConvertFrom-Json
+        foreach ( $Install in $VsInstalls ) {
+            if ( $Install.installationVersion -like '18.*' ) {
+                $HasVS18 = $true
+                break
             }
         }
+    } else {
+        $Vs18Roots = @(
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\Community",
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\Professional",
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\Enterprise",
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\BuildTools"
+        )
 
-        if ( -not $HasVS2022 ) {
-            Write-Warning "Visual Studio 2022 not found. Falling back to Ninja Multi-Config."
-            $ConfigurePreset = "windows-ci-${Target}-ninja"
-            $BuildPreset = "windows-${Target}-ninja"
+        foreach ( $Vs18Root in $Vs18Roots ) {
+            if ( Test-Path "${Vs18Root}\\Common7\\IDE\\devenv.exe" -or Test-Path "${Vs18Root}\\VC\\Auxiliary\\Build\\vcvars64.bat" ) {
+                $HasVS18 = $true
+
+                $VsCmake = "${Vs18Root}\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin"
+                if ( Test-Path "${VsCmake}\\cmake.exe" ) {
+                    $env:PATH = "${VsCmake};${env:PATH}"
+                }
+                break
+            }
         }
+    }
+
+    if ( -not $HasVS18 ) {
+        throw "Visual Studio 18 is required to build this project on Windows."
     }
 
     $CmakeArgs = @('--preset', $ConfigurePreset)

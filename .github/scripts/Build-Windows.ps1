@@ -3,7 +3,9 @@ param(
     [ValidateSet('x64')]
     [string] $Target = 'x64',
     [ValidateSet('Debug', 'RelWithDebInfo', 'Release', 'MinSizeRel')]
-    [string] $Configuration = 'RelWithDebInfo'
+    [string] $Configuration = 'RelWithDebInfo',
+    [ValidateSet('auto', 'vs2022', 'ninja')]
+    [string] $Generator = 'auto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,7 +49,33 @@ function Build {
     Push-Location -Stack BuildTemp
     Ensure-Location $ProjectRoot
 
-    $CmakeArgs = @('--preset', "windows-ci-${Target}")
+    $ConfigurePreset = "windows-ci-${Target}"
+    $BuildPreset = "windows-${Target}"
+
+    if ( $Generator -eq 'ninja' ) {
+        $ConfigurePreset = "windows-ci-${Target}-ninja"
+        $BuildPreset = "windows-${Target}-ninja"
+    } elseif ( $Generator -eq 'auto' ) {
+        $VsWhere = "${Env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe"
+        $HasVS2022 = $false
+        if ( Test-Path $VsWhere ) {
+            $VsInstalls = & $VsWhere -products * -format json | ConvertFrom-Json
+            foreach ( $Install in $VsInstalls ) {
+                if ( $Install.installationVersion -like '17.*' ) {
+                    $HasVS2022 = $true
+                    break
+                }
+            }
+        }
+
+        if ( -not $HasVS2022 ) {
+            Write-Warning "Visual Studio 2022 not found. Falling back to Ninja Multi-Config."
+            $ConfigurePreset = "windows-ci-${Target}-ninja"
+            $BuildPreset = "windows-${Target}-ninja"
+        }
+    }
+
+    $CmakeArgs = @('--preset', $ConfigurePreset)
     $CmakeBuildArgs = @('--build')
     $CmakeInstallArgs = @()
 
@@ -58,11 +86,14 @@ function Build {
     }
 
     $CmakeBuildArgs += @(
-        '--preset', "windows-${Target}"
+        '--preset', $BuildPreset
         '--config', $Configuration
         '--parallel'
-        '--', '/consoleLoggerParameters:Summary', '/noLogo'
     )
+
+    if ( $BuildPreset -notlike '*-ninja' ) {
+        $CmakeBuildArgs += @('--', '/consoleLoggerParameters:Summary', '/noLogo')
+    }
 
     $CmakeInstallArgs += @(
         '--install', "build_${Target}"

@@ -1,6 +1,23 @@
-# OBS Plugin Template
+# OBS Bracket Plugin
 
-## Introduction
+This repository is based on the official `obsproject/obs-plugintemplate` and is the starting point for an OBS Studio plugin focused on bracket/tournament overlays.
+
+## Status
+
+Current state:
+
+* Template cloned and renamed to `obs-bracket-plugin`
+* Build metadata updated (`buildspec.json`)
+* Minimal plugin module entrypoint customized
+
+## Next Steps
+
+* Define plugin scope (source, filter, dock, frontend tool, or websocket integration)
+* Design bracket data model (players, rounds, matches, scores)
+* Implement rendering or scene integration strategy
+* Add settings UI and data import/export
+
+## Template Documentation
 
 The plugin template is meant to be used as a starting point for OBS Studio plugin development. It includes:
 
@@ -20,11 +37,11 @@ The plugin template is meant to be used as a starting point for OBS Studio plugi
 | Ubuntu 24.04 | `pkg-config`
 | Ubuntu 24.04 | `build-essential` |
 
-## Quick Start
+## Quick Start (Template)
 
 An absolute bare-bones [Quick Start Guide](https://github.com/obsproject/obs-plugintemplate/wiki/Quick-Start-Guide) is available in the wiki.
 
-## Documentation
+## Documentation (Template)
 
 All documentation can be found in the [Plugin Template Wiki](https://github.com/obsproject/obs-plugintemplate/wiki).
 

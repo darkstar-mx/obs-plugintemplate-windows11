@@ -61,10 +61,33 @@
       "warnings": {"dev": true, "deprecated": true}
     },
     {
+      "name": "windows-x64-ninja",
+      "displayName": "Windows x64 (Ninja)",
+      "description": "Build for Windows x64 using Ninja Multi-Config",
+      "inherits": ["template"],
+      "binaryDir": "${sourceDir}/build_ninja_x64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "generator": "Ninja Multi-Config",
+      "warnings": {"dev": true, "deprecated": true}
+    },
+    {
       "name": "windows-ci-x64",
       "inherits": ["windows-x64"],
       "displayName": "Windows x64 CI build",
       "description": "Build for Windows x64 on CI",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": true
+      }
+    },
+    {
+      "name": "windows-ci-x64-ninja",
+      "inherits": ["windows-x64-ninja"],
+      "displayName": "Windows x64 CI build (Ninja)",
+      "description": "Build for Windows x64 on CI using Ninja Multi-Config",
       "cacheVariables": {
         "CMAKE_COMPILE_WARNING_AS_ERROR": true
       }
@@ -122,10 +145,24 @@
       "configuration": "RelWithDebInfo"
     },
     {
+      "name": "windows-x64-ninja",
+      "configurePreset": "windows-x64-ninja",
+      "displayName": "Windows x64 (Ninja)",
+      "description": "Windows build for x64 using Ninja Multi-Config",
+      "configuration": "RelWithDebInfo"
+    },
+    {
       "name": "windows-ci-x64",
       "configurePreset": "windows-ci-x64",
       "displayName": "Windows x64 CI",
       "description": "Windows CI build for x64 (RelWithDebInfo configuration)",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "windows-ci-x64-ninja",
+      "configurePreset": "windows-ci-x64-ninja",
+      "displayName": "Windows x64 CI (Ninja)",
+      "description": "Windows CI build for x64 using Ninja Multi-Config (RelWithDebInfo configuration)",
       "configuration": "RelWithDebInfo"
     },
     {

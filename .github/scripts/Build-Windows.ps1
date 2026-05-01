@@ -3,7 +3,9 @@ param(
     [ValidateSet('x64')]
     [string] $Target = 'x64',
     [ValidateSet('Debug', 'RelWithDebInfo', 'Release', 'MinSizeRel')]
-    [string] $Configuration = 'RelWithDebInfo'
+    [string] $Configuration = 'RelWithDebInfo',
+    [ValidateSet('auto', 'vs18', 'ninja')]
+    [string] $Generator = 'auto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +38,7 @@ function Build {
 
     $ScriptHome = $PSScriptRoot
     $ProjectRoot = Resolve-Path -Path "$PSScriptRoot/../.."
+    $BuildSpecFile = "${ProjectRoot}/buildspec.json"
 
     $UtilityFunctions = Get-ChildItem -Path $PSScriptRoot/utils.pwsh/*.ps1 -Recurse
 
@@ -47,7 +50,71 @@ function Build {
     Push-Location -Stack BuildTemp
     Ensure-Location $ProjectRoot
 
-    $CmakeArgs = @('--preset', "windows-ci-${Target}")
+    if ( ! ( Test-Path $BuildSpecFile ) ) {
+        throw "No buildspec.json found. Please create a build specification for your project."
+    }
+
+    $BuildSpec = Get-Content -Path $BuildSpecFile -Raw | ConvertFrom-Json
+    $ProductName = $BuildSpec.name
+
+    $ConfigurePreset = "windows-ci-${Target}"
+    $BuildPreset = "windows-${Target}"
+
+    if ( $Generator -eq 'ninja' ) {
+        $ConfigurePreset = "windows-ci-${Target}-ninja"
+        $BuildPreset = "windows-${Target}-ninja"
+    }
+
+    $HasVS18 = $false
+    $Vs18Root = $null
+
+    $VsWhereCandidates = @(
+        "${Env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe",
+        "${Env:ProgramFiles}\\Microsoft Visual Studio\\Installer\\vswhere.exe"
+    )
+
+    $VsWhere = $VsWhereCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ( $VsWhere ) {
+        $VsInstalls = & $VsWhere -products * -format json | ConvertFrom-Json
+        foreach ( $Install in $VsInstalls ) {
+            if ( $Install.installationVersion -like '18.*' ) {
+                $HasVS18 = $true
+                $Vs18Root = $Install.installationPath
+                break
+            }
+        }
+    } else {
+        $Vs18Roots = @(
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\Community",
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\Professional",
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\Enterprise",
+            "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\BuildTools"
+        )
+
+        foreach ( $CandidateVs18Root in $Vs18Roots ) {
+            if ( Test-Path "${CandidateVs18Root}\\Common7\\IDE\\devenv.exe" -or Test-Path "${CandidateVs18Root}\\VC\\Auxiliary\\Build\\vcvars64.bat" ) {
+                $HasVS18 = $true
+                $Vs18Root = $CandidateVs18Root
+                break
+            }
+        }
+    }
+
+    if ( -not $HasVS18 ) {
+        throw "Visual Studio 18 is required to build this project on Windows."
+    }
+
+    if ( $Vs18Root ) {
+        $VsCmake = "${Vs18Root}\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin"
+        if ( Test-Path "${VsCmake}\\cmake.exe" ) {
+            $env:PATH = "${VsCmake};${env:PATH}"
+            Write-Host "Using VS18 bundled CMake from: ${VsCmake}"
+        } else {
+            Write-Warning "Visual Studio 18 detected at '${Vs18Root}', but bundled CMake was not found. Current CMake may not support generator 'Visual Studio 18 2026'."
+        }
+    }
+
+    $CmakeArgs = @('--preset', $ConfigurePreset)
     $CmakeBuildArgs = @('--build')
     $CmakeInstallArgs = @()
 
@@ -58,11 +125,15 @@ function Build {
     }
 
     $CmakeBuildArgs += @(
-        '--preset', "windows-${Target}"
+        '--preset', $BuildPreset
         '--config', $Configuration
+        '--target', $ProductName
         '--parallel'
-        '--', '/consoleLoggerParameters:Summary', '/noLogo'
     )
+
+    if ( $BuildPreset -notlike '*-ninja' ) {
+        $CmakeBuildArgs += @('--', '/consoleLoggerParameters:Summary', '/noLogo')
+    }
 
     $CmakeInstallArgs += @(
         '--install', "build_${Target}"

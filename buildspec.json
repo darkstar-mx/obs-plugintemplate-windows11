@@ -33,11 +33,11 @@
     },
     "platformConfig": {
         "macos": {
-            "bundleId": "com.example.plugintemplate-for-obs"
+            "bundleId": "com.arman.obs-my-plugin"
         }
     },
-    "name": "plugintemplate-for-obs",
-    "displayName": "Plugin Template for OBS",
+    "name": "obs-my-plugin",
+    "displayName": "OBS My Plugin compiled with Windows 11 SDK and Visual Studio 18",
     "version": "1.0.0",
     "author": "Your Name Here",
     "website": "https://example.com",

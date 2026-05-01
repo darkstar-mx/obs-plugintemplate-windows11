@@ -58,6 +58,7 @@ function Build {
     }
 
     $HasVS18 = $false
+    $Vs18Root = $null
 
     $VsWhereCandidates = @(
         "${Env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe",
@@ -70,6 +71,7 @@ function Build {
         foreach ( $Install in $VsInstalls ) {
             if ( $Install.installationVersion -like '18.*' ) {
                 $HasVS18 = $true
+                $Vs18Root = $Install.installationPath
                 break
             }
         }
@@ -81,14 +83,10 @@ function Build {
             "${Env:ProgramFiles}\\Microsoft Visual Studio\\18\\BuildTools"
         )
 
-        foreach ( $Vs18Root in $Vs18Roots ) {
-            if ( Test-Path "${Vs18Root}\\Common7\\IDE\\devenv.exe" -or Test-Path "${Vs18Root}\\VC\\Auxiliary\\Build\\vcvars64.bat" ) {
+        foreach ( $CandidateVs18Root in $Vs18Roots ) {
+            if ( Test-Path "${CandidateVs18Root}\\Common7\\IDE\\devenv.exe" -or Test-Path "${CandidateVs18Root}\\VC\\Auxiliary\\Build\\vcvars64.bat" ) {
                 $HasVS18 = $true
-
-                $VsCmake = "${Vs18Root}\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin"
-                if ( Test-Path "${VsCmake}\\cmake.exe" ) {
-                    $env:PATH = "${VsCmake};${env:PATH}"
-                }
+                $Vs18Root = $CandidateVs18Root
                 break
             }
         }
@@ -96,6 +94,16 @@ function Build {
 
     if ( -not $HasVS18 ) {
         throw "Visual Studio 18 is required to build this project on Windows."
+    }
+
+    if ( $Vs18Root ) {
+        $VsCmake = "${Vs18Root}\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin"
+        if ( Test-Path "${VsCmake}\\cmake.exe" ) {
+            $env:PATH = "${VsCmake};${env:PATH}"
+            Write-Host "Using VS18 bundled CMake from: ${VsCmake}"
+        } else {
+            Write-Warning "Visual Studio 18 detected at '${Vs18Root}', but bundled CMake was not found. Current CMake may not support generator 'Visual Studio 18 2026'."
+        }
     }
 
     $CmakeArgs = @('--preset', $ConfigurePreset)

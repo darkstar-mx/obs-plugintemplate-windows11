@@ -1,6 +1,23 @@
 # OBS Plugin Template
 
-## Introduction
+This repository is based on the official `obsproject/obs-plugintemplate` and is the starting point for an OBS Studio plugin.
+
+## Status
+
+Current state:
+
+* Template cloned and renamed to `obs-my-plugin`
+* Build metadata updated (`buildspec.json`)
+* Minimal plugin module entrypoint customized
+
+## Next Steps
+
+* Define plugin scope (source, filter, dock, frontend tool, or websocket integration)
+* Design data model (players, rounds, matches, scores, who knows?)
+* Implement rendering or scene integration strategy
+* Add settings UI and data import/export
+
+## Template Documentation
 
 The plugin template is meant to be used as a starting point for OBS Studio plugin development. It includes:
 
@@ -12,12 +29,13 @@ The plugin template is meant to be used as a starting point for OBS Studio plugi
 
 | Platform  | Tool   |
 |-----------|--------|
-| Windows   | Visual Studio 17 2022 |
+| Windows   | Windows 11 SDK (10.0.22000+) + Visual Studio 18 |
 | macOS     | XCode 16.0 |
-| Windows, macOS  | CMake 3.30.5 |
+| Windows (Visual Studio 18) | CMake 4.1.2-msvc8 (Visual Studio bundled) |
+| macOS | CMake 3.30.5 |
 | Ubuntu 24.04 | CMake 3.28.3 |
 | Ubuntu 24.04 | `ninja-build` |
-| Ubuntu 24.04 | `pkg-config`
+| Ubuntu 24.04 | `pkg-config` |
 | Ubuntu 24.04 | `build-essential` |
 
 ## Quick Start
@@ -33,6 +51,73 @@ Suggested reading to get up and running:
 * [Getting started](https://github.com/obsproject/obs-plugintemplate/wiki/Getting-Started)
 * [Build system requirements](https://github.com/obsproject/obs-plugintemplate/wiki/Build-System-Requirements)
 * [Build system options](https://github.com/obsproject/obs-plugintemplate/wiki/CMake-Build-System-Options)
+
+## Local development: Build on Windows (PowerShell)
+
+Run from the repository root:
+
+```powershell
+$env:PATH='C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;' + $env:PATH
+cmake --preset windows-x64
+cmake --build build_x64 --config RelWithDebInfo --target obs-my-plugin --parallel
+```
+
+One-line variant:
+
+```powershell
+$env:PATH='C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;'+$env:PATH; cmake --preset windows-x64; cmake --build build_x64 --config RelWithDebInfo --target obs-my-plugin --parallel
+```
+
+### What Each Step Does
+
+1. Set `PATH` to use the Visual Studio bundled CMake first.
+   - Version used in this environment: `cmake version 4.1.2-msvc8`
+2. `cmake --preset windows-x64` configures the project for Windows x64 using:
+    - Visual Studio 18 generator
+    - Installed Windows SDK (10.0.22000+ required)
+    - Local `.deps` dependency cache
+3. During configure, the build system:
+    - Validates compiler/SDK requirements
+    - Sets up prebuilt OBS dependencies from `buildspec.json`
+    - Configures/builds required OBS components under `.deps/obs-studio-*`
+    - Generates Visual Studio project files in `build_x64`
+4. `cmake --build ... --target obs-my-plugin` compiles and links the plugin target in `RelWithDebInfo`.
+5. The build copies the plugin binary/resources into the run directory configured by the template.
+
+### Build Output
+
+* `build_x64\RelWithDebInfo\obs-my-plugin.dll`
+* `build_x64\RelWithDebInfo\plugin-support.lib`
+
+### Optional Cleanup/Reconfigure
+
+If you need a clean reconfigure:
+
+```powershell
+Remove-Item -Recurse -Force build_x64 -ErrorAction SilentlyContinue
+cmake --preset windows-x64
+```
+
+### `.deps` Changes Required In This Environment
+
+The local build required additional dependency population inside nested OBS dependency folders:
+
+1. Nested cache priming for OBS source build:
+   - Copied `.deps/obs-deps-2025-07-11-x64` into `.deps/obs-studio-31.1.1/.deps/obs-deps-2025-07-11-x64`
+   - Copied `.deps/obs-deps-qt6-2025-07-11-x64` into `.deps/obs-studio-31.1.1/.deps/obs-deps-qt6-2025-07-11-x64`
+   - Copied hash marker files:
+     - `.deps/.dependency_prebuilt_x64.sha256` -> `.deps/obs-studio-31.1.1/.deps/.dependency_prebuilt_x64.sha256`
+     - `.deps/.dependency_qt6_x64.sha256` -> `.deps/obs-studio-31.1.1/.deps/.dependency_qt6_x64.sha256`
+
+2. Nested x86 dependency fixes (needed by OBS Windows child configure):
+   - Added Detours files to `.deps/obs-studio-31.1.1/.deps/obs-deps-2025-07-11-x86`:
+     - `include/detours.h`
+     - `lib/detours.lib`
+   - Added Vulkan files to `.deps/obs-studio-31.1.1/.deps/obs-deps-2025-07-11-x86`:
+     - `include/vulkan/*`
+     - `lib/vulkan-1.lib`
+
+These adjustments were required because nested OBS configure/build attempted to resolve x86-side dependencies from `.deps/obs-studio-31.1.1/.deps`, and the expected files were incomplete in this environment.
 
 ## GitHub Actions & CI
 
@@ -56,4 +141,4 @@ To create a release, an appropriately named tag needs to be pushed to the `main`
 
 ## Signing and Notarizing on macOS
 
-Basic concepts of codesigning and notarization on macOS are explained in the correspodning [Wiki article](https://github.com/obsproject/obs-plugintemplate/wiki/Codesigning-On-macOS) which has a specific section for the [GitHub Actions setup](https://github.com/obsproject/obs-plugintemplate/wiki/Codesigning-On-macOS#setting-up-code-signing-for-github-actions).
+Basic concepts of codesigning and notarization on macOS are explained in the corresponding [Wiki article](https://github.com/obsproject/obs-plugintemplate/wiki/Codesigning-On-macOS) which has a specific section for the [GitHub Actions setup](https://github.com/obsproject/obs-plugintemplate/wiki/Codesigning-On-macOS#setting-up-code-signing-for-github-actions).
